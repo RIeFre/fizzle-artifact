@@ -1,0 +1,22 @@
+*5
+$4
+EVAL
+$251
+local key = KEYS[1]
+local increment = tonumber(ARGV[1]) or 1
+local current = redis.call('GET', key)
+if current then
+current = tonumber(current)
+else
+current = 0
+end
+local newValue = current + increment
+redis.call('SET', key, newValue)
+return newValue
+
+$1
+1
+$9
+myCounter
+$1
+5

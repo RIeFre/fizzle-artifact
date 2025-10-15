@@ -1,0 +1,3 @@
+[submodule "profuzzbench"]
+	path = profuzzbench
+	url = https://github.com/profuzzbench/profuzzbench

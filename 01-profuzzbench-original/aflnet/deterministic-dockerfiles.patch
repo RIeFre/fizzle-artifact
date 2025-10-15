@@ -1,0 +1,273 @@
+diff --git a/subjects/DAAP/forked-daapd/Dockerfile b/subjects/DAAP/forked-daapd/Dockerfile
+index 3f47719..8f2a1ed 100644
+--- a/subjects/DAAP/forked-daapd/Dockerfile
++++ b/subjects/DAAP/forked-daapd/Dockerfile
+@@ -30,6 +30,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -40,6 +42,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/DICOM/Dcmtk/Dockerfile b/subjects/DICOM/Dcmtk/Dockerfile
+index 072b1c8..98a5757 100644
+--- a/subjects/DICOM/Dcmtk/Dockerfile
++++ b/subjects/DICOM/Dcmtk/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/DNS/Dnsmasq/Dockerfile b/subjects/DNS/Dnsmasq/Dockerfile
+index 3a987e1..6c35607 100644
+--- a/subjects/DNS/Dnsmasq/Dockerfile
++++ b/subjects/DNS/Dnsmasq/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/DTLS/TinyDTLS/Dockerfile b/subjects/DTLS/TinyDTLS/Dockerfile
+index 10b8915..e6aad37 100644
+--- a/subjects/DTLS/TinyDTLS/Dockerfile
++++ b/subjects/DTLS/TinyDTLS/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/FTP/BFTPD/Dockerfile b/subjects/FTP/BFTPD/Dockerfile
+index e0c2119..445f977 100644
+--- a/subjects/FTP/BFTPD/Dockerfile
++++ b/subjects/FTP/BFTPD/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/FTP/LightFTP/Dockerfile b/subjects/FTP/LightFTP/Dockerfile
+index 5f8b4bc..73bcbcf 100644
+--- a/subjects/FTP/LightFTP/Dockerfile
++++ b/subjects/FTP/LightFTP/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/FTP/ProFTPD/Dockerfile b/subjects/FTP/ProFTPD/Dockerfile
+index d5b6376..ef24e6d 100644
+--- a/subjects/FTP/ProFTPD/Dockerfile
++++ b/subjects/FTP/ProFTPD/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/FTP/PureFTPD/Dockerfile b/subjects/FTP/PureFTPD/Dockerfile
+index 8c89270..5e1cb7c 100644
+--- a/subjects/FTP/PureFTPD/Dockerfile
++++ b/subjects/FTP/PureFTPD/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/RTSP/Live555/Dockerfile b/subjects/RTSP/Live555/Dockerfile
+index 5bed777..f05ef30 100644
+--- a/subjects/RTSP/Live555/Dockerfile
++++ b/subjects/RTSP/Live555/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/SIP/Kamailio/Dockerfile b/subjects/SIP/Kamailio/Dockerfile
+index aff254f..d07fa4e 100644
+--- a/subjects/SIP/Kamailio/Dockerfile
++++ b/subjects/SIP/Kamailio/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/SMTP/Exim/Dockerfile b/subjects/SMTP/Exim/Dockerfile
+index 2897a57..932555b 100644
+--- a/subjects/SMTP/Exim/Dockerfile
++++ b/subjects/SMTP/Exim/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/SSH/OpenSSH/Dockerfile b/subjects/SSH/OpenSSH/Dockerfile
+index 2731b63..1147952 100644
+--- a/subjects/SSH/OpenSSH/Dockerfile
++++ b/subjects/SSH/OpenSSH/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 
+diff --git a/subjects/TLS/OpenSSL/Dockerfile b/subjects/TLS/OpenSSL/Dockerfile
+index f1228a1..26e7cc0 100644
+--- a/subjects/TLS/OpenSSL/Dockerfile
++++ b/subjects/TLS/OpenSSL/Dockerfile
+@@ -31,6 +31,8 @@ RUN chmod 777 /tmp
+ 
+ RUN pip3 install gcovr==4.2
+ 
++COPY aflnet-deterministic.patch /home/ubuntu/aflnet-deterministic.patch
++
+ # Use ubuntu as default username
+ USER ubuntu
+ WORKDIR /home/ubuntu
+@@ -41,6 +43,7 @@ ARG MAKE_OPT
+ # Set up fuzzers
+ RUN git clone https://github.com/profuzzbench/aflnet.git && \
+     cd aflnet && \
++    git apply ../aflnet-deterministic.patch && \
+     make clean all $MAKE_OPT && \
+     cd llvm_mode && make $MAKE_OPT
+ 

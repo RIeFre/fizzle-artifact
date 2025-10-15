@@ -1,0 +1,14 @@
+tmpfolders = [
+    "/home/ubuntu/ftpshare"
+]
+tmpfiles = [
+    "/home/ubuntu/bftplog",
+    "/home/ubuntu/bftpdutmp"
+]
+
+[io."tcp-client:0.0.0.0:21"]
+method = "plugin" # The means of passing I/O on the device
+when = "perround"
+module = "fizzle-plugin-libafl-stream" # The name of the cargo crate to source the plugin from
+plugin = "LibaflFuzzClient" # The name of the `Plugin` implementation to be used
+streams = 1 # Establishes 5 client connections with the given server.

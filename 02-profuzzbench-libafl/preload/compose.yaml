@@ -1,0 +1,74 @@
+services:
+  bftpd:
+    image: bftpd-libafl-fizzle 
+    cpus: 1
+    cpuset: "110"
+    container_name: bftpd
+    command: ["/bin/bash", "-c", "/run.sh"]
+  dcmtk:
+    image: dcmtk-libafl-fizzle
+    cpus: 1
+    cpuset: "111"
+    container_name: dcmtk
+    command: ["/bin/bash", "-c", "/run.sh"]
+  dnsmasq:
+    image: dnsmasq-libafl-fizzle
+    cpus: 1
+    cpuset: "112"
+    container_name: dnsmasq
+    command: ["/bin/bash", "-c", "/run.sh"]
+  exim:
+    image: exim-libafl-fizzle
+    cpus: 1
+    cpuset: "113"
+    container_name: exim
+    command: ["/bin/bash", "-c", "/run.sh"]
+  kamailio:
+    image: kamailio-libafl-fizzle
+    cpus: 1
+    cpuset: "114"
+    container_name: kamailio
+    command: ["/bin/bash", "-c", "/run.sh"]
+  lightftp:
+    image: lightftp-libafl-fizzle
+    cpus: 1
+    cpuset: "115"
+    container_name: lightftp
+    command: ["/bin/bash", "-c", "/run.sh"]
+  live555:
+    image: live555-libafl-fizzle
+    cpus: 1
+    cpuset: "116"
+    container_name: live555
+    command: ["/bin/bash", "-c", "/run.sh"]
+  openssh:
+    image: openssh-libafl-fizzle
+    cpus: 1
+    cpuset: "117"
+    container_name: openssh
+    command: ["/bin/bash", "-c", "/run.sh"]
+  openssl:
+    image: openssl-libafl-fizzle
+    cpus: 1
+    cpuset: "118"
+    container_name: openssl
+    command: ["/bin/bash", "-c", "/run.sh"]
+  proftpd:
+    image: proftpd-libafl-fizzle
+    cpus: 1
+    cpuset: "119"
+    container_name: proftpd
+    command: ["/bin/bash", "-c", "/run.sh"]
+  pureftpd:
+    image: pureftpd-libafl-fizzle
+    cpus: 1
+    cpuset: "120"
+    container_name: pureftpd
+    command: ["/bin/bash", "-c", "/run.sh"]
+  tinydtls:
+    image: tinydtls-libafl-fizzle
+    cpus: 1
+    cpuset: "121"
+    container_name: tinydtls
+    command: ["/bin/bash", "-c", "/run.sh"]
+

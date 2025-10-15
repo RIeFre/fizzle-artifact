@@ -1,0 +1,67 @@
+*2
+$7
+COMMAND
+$4
+DOCS
+*2
+$7
+COMMAND
+$4
+DOCS
+*5
+$4
+EVAL
+$20
+$(cat increment.lua)
+$1
+1
+$9
+myCounter
+$1
+5
+*6
+$4
+EVAL
+$5
+$(cat
+$14
+increment.lua)
+$1
+1
+$9
+myCounter
+$1
+5
+*5
+$4
+EVAL
+$20
+$(cat increment.lua)
+$1
+1
+$9
+myCounter
+$1
+5
+*5
+$4
+EVAL
+$251
+local key = KEYS[1]
+local increment = tonumber(ARGV[1]) or 1
+local current = redis.call('GET', key)
+if current then
+current = tonumber(current)
+else
+current = 0
+end
+local newValue = current + increment
+redis.call('SET', key, newValue)
+return newValue
+
+$1
+1
+$9
+myCounter
+$1
+5
