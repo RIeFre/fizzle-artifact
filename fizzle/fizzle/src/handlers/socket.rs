@@ -2170,6 +2170,12 @@ impl Event for SocketGetOptionEvent {
                 // TODO: implement assigning MSS on sockets
                 Outcome::Success(SocketOption::TcpMss(1220))
             }
+            (OptLevel::Tcp, libc::TCP_INFO) => {
+                // Not emulated; failing as a kernel without the option would
+                // (Exim's TCP Fast Open check reads TCP_INFO and proceeds
+                // without it on failure).
+                Outcome::Error(Errno::ENOPROTOOPT)
+            }
             (OptLevel::Tcp, _) => {
                 log::error!("unrecognized socket option for SOL_TCP: {}", self.optname);
                 panic!("unrecognized SOL_TCP sockopt {}", self.optname)
