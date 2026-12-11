@@ -11,6 +11,25 @@ use super::mutex::MutexPtr;
 
 static COND_STATIC_INIT: libc::pthread_cond_t = libc::PTHREAD_COND_INITIALIZER;
 
+/// Whether a condvar Fizzle has not registered may be adopted as a fresh one.
+/// Besides PTHREAD_COND_INITIALIZER, this covers condvars that libc's
+/// pthread_cond_init set up before libfizzle's constructor ran (libsrt's
+/// constructor in OwnTone), which Fizzle never saw; they used to panic as
+/// uninitialized on their first signal, wait or destroy.
+fn adoptable(cond: &CondVarPtr) -> bool {
+    let is_static = unsafe {
+        libc::memcmp(
+            cond.to_mut_ptr().cast::<libc::c_void>(),
+            ptr::addr_of!(COND_STATIC_INIT).cast::<libc::c_void>(),
+            mem::size_of::<libc::pthread_cond_t>(),
+        ) == 0
+    };
+    if !is_static {
+        log::debug!("adopting condvar {:?} initialized outside Fizzle", cond);
+    }
+    true
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CondVarPtr(usize);
 
@@ -85,13 +104,7 @@ impl Event for CondDestroyEvent {
 
     fn run(&mut self, state: &mut FizzleState) -> Outcome<Self::Success, Self::Error> {
         let Some(cond_info) = state.local.condvars.remove(&self.cond) else {
-            if unsafe {
-                libc::memcmp(
-                    self.cond.to_mut_ptr().cast::<libc::c_void>(),
-                    ptr::addr_of!(COND_STATIC_INIT).cast::<libc::c_void>(),
-                    mem::size_of::<libc::pthread_cond_t>(),
-                ) == 0
-            } {
+            if adoptable(&self.cond) {
                 return Outcome::Success(())
             }
             panic!("[UB] `pthread_cond_destroy()` called on uninitialized condvar");
@@ -130,13 +143,7 @@ impl Event for CondSignalEvent {
                 state.mark_thread_ready(thread_id);
             }
         } else {
-            if unsafe {
-                libc::memcmp(
-                    self.cond.to_mut_ptr().cast::<libc::c_void>(),
-                    ptr::addr_of!(COND_STATIC_INIT).cast::<libc::c_void>(),
-                    mem::size_of::<libc::pthread_cond_t>(),
-                ) == 0
-            } {
+            if adoptable(&self.cond) {
                 state.local.condvars.insert(self.cond, CondVarInfo::new());
                 // If no threads are waiting, nothing else happens
             } else {
@@ -175,13 +182,7 @@ impl Event for CondBroadcastEvent {
                 state.mark_thread_ready(thread);
             }
         } else {
-            if unsafe {
-                libc::memcmp(
-                    self.cond.to_mut_ptr().cast::<libc::c_void>(),
-                    ptr::addr_of!(COND_STATIC_INIT).cast::<libc::c_void>(),
-                    mem::size_of::<libc::pthread_cond_t>(),
-                ) == 0
-            } {
+            if adoptable(&self.cond) {
                 state.local.condvars.insert(self.cond, CondVarInfo::new());
                 // If no threads are waiting, nothing else happens
             } else {
@@ -230,13 +231,7 @@ impl Event for CondWaitEvent {
                 let cond_info = match state.local.condvars.get_mut(&self.cond) {
                     Some(info) => info,
                     None => {
-                        if unsafe {
-                            libc::memcmp(
-                                self.cond.to_mut_ptr().cast::<libc::c_void>(),
-                                ptr::addr_of!(COND_STATIC_INIT).cast::<libc::c_void>(),
-                                mem::size_of::<libc::pthread_cond_t>(),
-                            ) == 0
-                        } {
+                        if adoptable(&self.cond) {
                             // This was a statically-initialized mutex--add it to our queue (and leave locked)
                             state.local.condvars.insert(self.cond, CondVarInfo::new());
                             state.local.condvars.get_mut(&self.cond).unwrap()
