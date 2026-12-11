@@ -516,6 +516,74 @@ impl Delimited for Dtls12Delim {
 }
 
 /// Protocols that use this delimiter:
+/// - MQTT (3.1.1 and 5): a fixed-header byte, the Remaining Length as a
+///   variable byte integer (1-4 bytes, 7 bits each, low group first, 0x80 =
+///   more bytes follow), then that many bytes.
+///
+#[derive(Clone, Debug, Default, Hash)]
+pub struct MqttDelim;
+
+impl MqttDelim {
+    /// (remaining length, bytes of the length field) of the packet at
+    /// `data[0]`, or None while the length field is incomplete or longer
+    /// than the four bytes MQTT allows.
+    fn remaining_length(data: &[u8]) -> Option<(usize, usize)> {
+        let mut value = 0usize;
+        for (i, &byte) in data.iter().skip(1).take(4).enumerate() {
+            value |= ((byte & 0x7f) as usize) << (7 * i);
+            if byte & 0x80 == 0 {
+                return Some((value, i + 1));
+            }
+        }
+        None
+    }
+}
+
+impl Delimited for MqttDelim {
+    fn to_bytes_extend(data: &[u8], v: &mut Vec<u8>) {
+        if let Some(idx) = Self::delimit(data) {
+            v.extend(&data[..idx]);
+            return;
+        }
+        // Mutated packet whose length field no longer matches: keep the
+        // fixed-header byte and the payload, and write the payload's length.
+        let header = data.first().copied().unwrap_or(0);
+        let skip = data
+            .iter()
+            .skip(1)
+            .take(4)
+            .position(|b| b & 0x80 == 0)
+            .map_or(data.len().min(5), |i| i + 2);
+        let payload = &data[skip.min(data.len())..];
+        let payload = &payload[..payload.len().min(268_435_455)];
+        v.push(header);
+        let mut len = payload.len();
+        loop {
+            let mut byte = (len & 0x7f) as u8;
+            len >>= 7;
+            if len > 0 {
+                byte |= 0x80;
+            }
+            v.push(byte);
+            if len == 0 {
+                break;
+            }
+        }
+        v.extend(payload);
+    }
+
+    fn delimit(data: &[u8]) -> Option<usize> {
+        let (remaining, field) = Self::remaining_length(data)?;
+        let total = 1 + field + remaining;
+        if total > data.len() {
+            None
+        } else {
+            Some(total)
+        }
+    }
+}
+
+/// Protocols that use this delimiter:
 /// - DICOM
 /// 
 #[derive(Clone, Debug, Default, Hash)]
@@ -816,3 +884,41 @@ fn dns_len(data: &[u8]) -> Option<usize> {
 }
 
 
+
+#[cfg(test)]
+mod mqtt_delim_tests {
+    use super::{Delimited, MqttDelim};
+
+    #[test]
+    fn splits_on_the_remaining_length() {
+        // CONNECT with a 1-byte length, then PINGREQ (0xc0 0x00).
+        let mut data = vec![0x10, 0x03, b'a', b'b', b'c'];
+        data.extend([0xc0, 0x00]);
+        assert_eq!(MqttDelim::delimit(&data), Some(5));
+        assert_eq!(MqttDelim::delimit(&data[5..]), Some(2));
+    }
+
+    #[test]
+    fn reads_multi_byte_lengths_and_waits_for_the_body() {
+        // Remaining Length 200 = 0xc8 0x01.
+        let mut data = vec![0x30, 0xc8, 0x01];
+        data.extend(std::iter::repeat(0u8).take(199));
+        assert_eq!(MqttDelim::delimit(&data), None);
+        data.push(0);
+        assert_eq!(MqttDelim::delimit(&data), Some(203));
+        assert_eq!(MqttDelim::delimit(&[0x30, 0x80]), None);
+        assert_eq!(MqttDelim::delimit(&[0x30, 0x80, 0x80, 0x80, 0x80, 0x01]), None);
+    }
+
+    #[test]
+    fn rewrites_a_stale_length() {
+        // Length says 9, payload has 3 bytes.
+        let bytes = MqttDelim::to_bytes(&[0x10, 0x09, 1, 2, 3]);
+        assert_eq!(bytes, vec![0x10, 0x03, 1, 2, 3]);
+        assert_eq!(MqttDelim::delimit(&bytes), Some(5));
+        let long = vec![0x30, 0xff, 0xff, 0xff, 0xff, 7, 7];
+        let bytes = MqttDelim::to_bytes(&long);
+        assert_eq!(bytes, vec![0x30, 0x02, 7, 7]);
+        assert_eq!(MqttDelim::to_bytes(&[]), vec![0x00, 0x00]);
+    }
+}

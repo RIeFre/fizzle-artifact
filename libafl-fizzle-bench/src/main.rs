@@ -179,7 +179,8 @@ pub fn main() {
 
     match opt.protocol.as_str() {
         "FTP" => run_fuzzer::<CrlfDelim>(opt),
-        "DAAP" | "RTSP" | "SIP" => run_fuzzer::<HttpDelim>(opt),
+        "DAAP" | "RTSP" | "SIP" | "IPP" => run_fuzzer::<HttpDelim>(opt),
+        "MQTT" => run_fuzzer::<MqttDelim>(opt),
         "DICOM" => run_fuzzer::<DicomDelim>(opt),
         "DTLS" => run_fuzzer::<Dtls12Delim>(opt),
         "SMTP" => run_fuzzer::<EximDelim>(opt),
