@@ -811,11 +811,18 @@ impl Delimited for DnsDelim {
             Some(data.len())
         } else {
             let len = u16::from_be_bytes(data[..2].try_into().unwrap()) as usize;
-            if len > data.len() {
+            if len == 0 {
+                // to_bytes_extend's encoding of an empty packet. Returning
+                // Some(0) made from_stream loop forever, filling memory.
+                Some(2)
+            } else if len > data.len() {
                 // Not one of ours: a plain DNS message (such as a seed, whose
                 // ID is an ordinary query ID). Split on its parsed length, as
-                // AFLNet does.
-                dns_len(data)
+                // AFLNet does; failing that, keep the rest as one packet. A
+                // None here decoded a queue entry that starts with a 1-byte
+                // packet to no packets, which libafl-fizzle-bench rejects as
+                // an unloadable corpus entry.
+                Some(dns_len(data).unwrap_or(data.len()))
             } else {
                 Some(len)
             }
@@ -954,5 +961,33 @@ mod dns_delim_tests {
         assert_eq!(DnsDelim::delimit(&data), Some(21));
         // An ID that fits is still read as the length.
         assert_eq!(DnsDelim::delimit(&query(5)), Some(5));
+    }
+
+    #[test]
+    fn always_makes_progress_on_queue_files() {
+        // An encoded empty packet, alone and before a real one.
+        let empty = DnsDelim::to_bytes(&[]);
+        assert_eq!(DnsDelim::delimit(&empty), Some(2));
+        let mut data = empty.clone();
+        data.extend(DnsDelim::to_bytes(&query(7)));
+        assert_eq!(DnsDelim::delimit(&data), Some(2));
+        assert_eq!(DnsDelim::delimit(&data[2..]), Some(21));
+        // A 1-byte packet followed by others is written unframed.
+        let mut data = DnsDelim::to_bytes(&[0xff]);
+        data.extend(DnsDelim::to_bytes(&query(7)));
+        assert_eq!(DnsDelim::delimit(&data), Some(data.len()));
+    }
+
+    #[test]
+    fn decodes_every_written_packet_list() {
+        use super::{OpaquePacket, Packet};
+        for pkts in [vec![vec![]], vec![vec![0x41]], vec![vec![0x41], query(3)], vec![vec![], vec![]]] {
+            let mut bytes = Vec::new();
+            for p in &pkts {
+                DnsDelim::to_bytes_extend(p, &mut bytes);
+            }
+            let decoded = OpaquePacket::<DnsDelim>::from_stream(&bytes).unwrap();
+            assert!(!decoded.is_empty(), "{pkts:?}");
+        }
     }
 }
