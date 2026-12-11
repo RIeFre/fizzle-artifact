@@ -1657,12 +1657,7 @@ impl Scheduler {
         }
 
         for tmpfolder in main_state_ref.tmpfolders.iter() {
-            if let Err(e) = std::fs::remove_dir_all(tmpfolder) {
-                log::warn!("error removing tmpfolder {}: {:?}", tmpfolder, e);
-            }
-            if let Err(e) = std::fs::create_dir(tmpfolder) {
-                panic!("could not create tmpfolder {}: {:?}", tmpfolder, e);
-            }
+            crate::state::clear_tmpfolder(tmpfolder);
         }
 
         Scheduler::prepare_fuzz_input(&mut state);

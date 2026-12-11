@@ -626,12 +626,7 @@ impl FizzleState {
 
             let tmpfolders = comptime::tmpfolders();
             for tmpfolder in tmpfolders.iter() {
-                if let Err(e) = std::fs::remove_dir_all(tmpfolder) {
-                    log::warn!("error removing tmpfolder {}: {:?}", tmpfolder, e);
-                }
-                if let Err(e) = std::fs::create_dir(tmpfolder) {
-                    panic!("could not create tmpfolder {}: {:?}", tmpfolder, e);
-                }
+                clear_tmpfolder(tmpfolder);
             }
 
             state.local.main_state = Some(MainProcessState {
@@ -2083,4 +2078,35 @@ pub enum SignalDestination {
 pub enum CreateCowSource {
     New(FilePath<256>, AccessMode),
     Existing(CowId),
+}
+
+/// Empties a configured tmpfolder in place, as the benchmark cells' cleanup
+/// scripts do (`rm -rf dir/* dir/.[!.]* dir/..?*`): the folder itself, its
+/// owner and its mode stay. Removing and recreating it made it belong to the
+/// server's (real) user with the default mode, so a server that runs as root
+/// and serves the folder to another user (bftpd, proftpd, pure-ftpd) could no
+/// longer write to it. A missing folder is created, as before.
+pub(crate) fn clear_tmpfolder(tmpfolder: &str) {
+    let entries = match std::fs::read_dir(tmpfolder) {
+        Ok(entries) => entries,
+        Err(e) => {
+            log::warn!("error reading tmpfolder {}: {:?}", tmpfolder, e);
+            if let Err(e) = std::fs::create_dir(tmpfolder) {
+                panic!("could not create tmpfolder {}: {:?}", tmpfolder, e);
+            }
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_dir = entry.file_type().map_or(false, |t| t.is_dir());
+        let result = if is_dir {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        if let Err(e) = result {
+            log::warn!("error removing {:?} from tmpfolder {}: {:?}", path, tmpfolder, e);
+        }
+    }
 }
