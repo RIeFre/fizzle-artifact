@@ -641,6 +641,7 @@ impl FizzleState {
             // [Plugins] 2. Configuration mappings are loaded for each plugin endpoint (e.g., state.global.plugins is populated)
             state.load_config_mappings(endpoints);
             log::info!("`load_config_mappings()` complete.");
+            crate::fizzle_env::remember_inherited();
             log::info!("`initialize_main_process()` complete.");
         }
 
@@ -653,7 +654,7 @@ impl FizzleState {
         log::debug!("allocating public shared memory object...");
         let memfd = InterprocessState::interprocess_shmem_create();
         log::debug!("allocated public shared memory object with fd {}", memfd);
-        env::set_var(FIZZLE_MEMORY_ENV, memfd.to_string());
+        crate::fizzle_env::set(FIZZLE_MEMORY_ENV, memfd.to_string());
 
         let ret = unsafe {
             libc::ftruncate(memfd, size as i64)
@@ -700,7 +701,7 @@ impl FizzleState {
             panic!("failed to mmap global memory: {}", Errno::get_errno());
         }
 
-        env::set_var(FIZZLE_MEMORY_OFFSET_ENV, new.addr().to_string());
+        crate::fizzle_env::set(FIZZLE_MEMORY_OFFSET_ENV, new.addr().to_string());
     }
 
     /// Maps the memory to Fizzle's global shared state, creating a new shared memory object if this
@@ -742,7 +743,7 @@ impl FizzleState {
                 log::debug!("allocating public shared memory object...");
                 let memfd = InterprocessState::interprocess_shmem_create();
                 log::debug!("allocated public shared memory object with fd {}", memfd);
-                env::set_var(FIZZLE_MEMORY_ENV, memfd.to_string());
+                crate::fizzle_env::set(FIZZLE_MEMORY_ENV, memfd.to_string());
 
                 let ret = libc::ftruncate(memfd, size as i64);
                 assert_eq!(
@@ -777,7 +778,7 @@ impl FizzleState {
         }
 
         if memory_offset.is_null() {
-            env::set_var(FIZZLE_MEMORY_OFFSET_ENV, location.addr().to_string());
+            crate::fizzle_env::set(FIZZLE_MEMORY_OFFSET_ENV, location.addr().to_string());
         }
 
         unsafe { &mut *(location.cast::<MaybeUninit<InterprocessState>>()) }

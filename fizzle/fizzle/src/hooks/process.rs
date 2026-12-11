@@ -277,39 +277,7 @@ pub unsafe extern "C" fn execle(
         env_idx += 1;
     }
 
-    env.push(CString::new(format!("LD_PRELOAD={}", env::var("LD_PRELOAD").unwrap())).unwrap());
-    env.push(
-        CString::new(format!(
-            "{}={}",
-            FIZZLE_MEMORY_ENV,
-            env::var(FIZZLE_MEMORY_ENV).unwrap()
-        ))
-        .unwrap(),
-    );
-    env.push(
-        CString::new(format!(
-            "{}={}",
-            FIZZLE_MEMORY_OFFSET_ENV,
-            env::var(FIZZLE_MEMORY_OFFSET_ENV).unwrap()
-        ))
-        .unwrap(),
-    );
-    env.push(
-        CString::new(format!(
-            "{}={}",
-            FIZZLE_ALLOC_ENV,
-            env::var(FIZZLE_ALLOC_ENV).unwrap()
-        ))
-        .unwrap(),
-    );
-    env.push(
-        CString::new(format!(
-            "{}={}",
-            FIZZLE_ALLOC_OFFSET_ENV,
-            env::var(FIZZLE_ALLOC_OFFSET_ENV).unwrap()
-        ))
-        .unwrap(),
-    );
+    env.extend(crate::fizzle_env::exec_vars());
 
     let file_cstr = unsafe { CStr::from_ptr(pathname) };
 
@@ -463,12 +431,7 @@ hook_macros::hook! {
             env_idx += 1;
         }
 
-        env.push(CString::new(format!("LD_PRELOAD={}", env::var("LD_PRELOAD").unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_ENV, env::var(FIZZLE_MEMORY_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_OFFSET_ENV, env::var(FIZZLE_MEMORY_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_ENV, env::var(FIZZLE_ALLOC_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_OFFSET_ENV, env::var(FIZZLE_ALLOC_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_CLEANUP_CHILDREN_ENV, env::var(FIZZLE_CLEANUP_CHILDREN_ENV).unwrap())).unwrap());
+        env.extend(crate::fizzle_env::exec_vars());
 
         let file_cstr = unsafe { CStr::from_ptr(pathname) };
 
@@ -521,12 +484,7 @@ hook_macros::hook! {
             env_idx += 1;
         }
 
-        env.push(CString::new(format!("LD_PRELOAD={}", env::var("LD_PRELOAD").unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_ENV, env::var(FIZZLE_MEMORY_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_OFFSET_ENV, env::var(FIZZLE_MEMORY_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_ENV, env::var(FIZZLE_ALLOC_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_OFFSET_ENV, env::var(FIZZLE_ALLOC_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_CLEANUP_CHILDREN_ENV, env::var(FIZZLE_CLEANUP_CHILDREN_ENV).unwrap())).unwrap());
+        env.extend(crate::fizzle_env::exec_vars());
 
         let file_cstr = unsafe { CStr::from_ptr(pathname) };
 
@@ -587,12 +545,7 @@ hook_macros::hook! {
             env_idx += 1;
         }
 
-        env.push(CString::new(format!("LD_PRELOAD={}", env::var("LD_PRELOAD").unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_ENV, env::var(FIZZLE_MEMORY_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_OFFSET_ENV, env::var(FIZZLE_MEMORY_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_ENV, env::var(FIZZLE_ALLOC_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_OFFSET_ENV, env::var(FIZZLE_ALLOC_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_CLEANUP_CHILDREN_ENV, env::var(FIZZLE_CLEANUP_CHILDREN_ENV).unwrap())).unwrap());
+        env.extend(crate::fizzle_env::exec_vars());
 
         crate::strace!("fexecve(fd={}, args={:?}, env={:?}) -> ...", fd, args, env);
 
@@ -633,12 +586,7 @@ hook_macros::hook! {
             env_idx += 1;
         }
 
-        env.push(CString::new(format!("LD_PRELOAD={}", env::var("LD_PRELOAD").unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_ENV, env::var(FIZZLE_MEMORY_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_MEMORY_OFFSET_ENV, env::var(FIZZLE_MEMORY_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_ENV, env::var(FIZZLE_ALLOC_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_ALLOC_OFFSET_ENV, env::var(FIZZLE_ALLOC_OFFSET_ENV).unwrap())).unwrap());
-        env.push(CString::new(format!("{}={}", FIZZLE_CLEANUP_CHILDREN_ENV, env::var(FIZZLE_CLEANUP_CHILDREN_ENV).unwrap())).unwrap());
+        env.extend(crate::fizzle_env::exec_vars());
 
         let file_cstr = unsafe { CStr::from_ptr(file) };
 
@@ -675,17 +623,17 @@ hook_macros::hook! {
         }
 
         // env is inherited, so no variables need to be defined
-        let fizzle_memory = env::var(FIZZLE_MEMORY_ENV).unwrap();
-        let fizzle_alloc = env::var(FIZZLE_ALLOC_ENV).unwrap();
-        let ld_preload = env::var("LD_PRELOAD").unwrap();
+        let fizzle_memory = crate::fizzle_env::get(FIZZLE_MEMORY_ENV).unwrap();
+        let fizzle_alloc = crate::fizzle_env::get(FIZZLE_ALLOC_ENV).unwrap();
+        let ld_preload = crate::fizzle_env::get("LD_PRELOAD").unwrap();
 
         env::remove_var(FIZZLE_MEMORY_ENV);
         env::remove_var(FIZZLE_ALLOC_ENV);
         env::remove_var("LD_PRELOAD");
         let res = hook_macros::real!(system)(command); // `system` commands are executed without any Fizzle harness
-        env::set_var("LD_PRELOAD", ld_preload);
-        env::set_var(FIZZLE_ALLOC_ENV, fizzle_alloc);
-        env::set_var(FIZZLE_MEMORY_ENV, fizzle_memory);
+        crate::fizzle_env::set("LD_PRELOAD", ld_preload);
+        crate::fizzle_env::set(FIZZLE_ALLOC_ENV, fizzle_alloc);
+        crate::fizzle_env::set(FIZZLE_MEMORY_ENV, fizzle_memory);
 
         res
     }

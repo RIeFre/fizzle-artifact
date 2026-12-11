@@ -221,7 +221,7 @@ pub fn fizzle_alloc() -> GlobalHeap {
                             assert_eq!(libc::close(fd), 0);
                         }
 
-                        env::set_var(FIZZLE_ALLOC_ENV, memfd.to_string());
+                        crate::fizzle_env::set(FIZZLE_ALLOC_ENV, memfd.to_string());
 
                         let ret = unsafe { libc::ftruncate(memfd, size as i64) };
                         assert_eq!(
@@ -259,7 +259,7 @@ pub fn fizzle_alloc() -> GlobalHeap {
                 }
 
                 if alloc_offset.is_null() {
-                    env::set_var(FIZZLE_ALLOC_OFFSET_ENV, loc.addr().to_string());
+                    crate::fizzle_env::set(FIZZLE_ALLOC_OFFSET_ENV, loc.addr().to_string());
                 }
 
                 loc.cast::<InterprocessAllocator>()
@@ -286,7 +286,7 @@ unsafe fn reallocate_to_shared(old: *mut InterprocessAllocator) {
     log::debug!("allocating public shared memory object...");
     let memfd = InterprocessState::interprocess_shmem_create();
     log::debug!("allocated public shared memory object with fd {}", memfd);
-    env::set_var(FIZZLE_ALLOC_ENV, memfd.to_string());
+    crate::fizzle_env::set(FIZZLE_ALLOC_ENV, memfd.to_string());
 
     let ret = unsafe {
         libc::ftruncate(memfd, size as i64)
@@ -327,7 +327,7 @@ unsafe fn reallocate_to_shared(old: *mut InterprocessAllocator) {
         panic!("failed to mmap global memory: {}", Errno::get_errno());
     }
 
-    env::set_var(FIZZLE_ALLOC_OFFSET_ENV, new.addr().to_string());
+    crate::fizzle_env::set(FIZZLE_ALLOC_OFFSET_ENV, new.addr().to_string());
 }
 
 // Signals the given semaphore in a manner that safely downreferences the Rc<> wrapping the semaphore.

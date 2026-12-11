@@ -11,6 +11,7 @@ mod cell;
 mod comptime;
 mod constants;
 mod errno;
+mod fizzle_env;
 mod handlers;
 mod hook_macros;
 pub mod hooks;
