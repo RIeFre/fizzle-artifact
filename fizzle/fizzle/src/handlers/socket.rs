@@ -1596,9 +1596,11 @@ impl SocketOption {
         match self {
             Self::SocketPeerCred(ucred) => {
                 // SAFETY: u8 never should have alignment issues, so this should turn &linger to &[u8]
-                let ucred_bytes: &[u8] = unsafe { slice::from_ref(&ucred).align_to().1 };
+                // `ucred` is a reference (match on `&self`): take the struct's bytes,
+                // not the reference's.
+                let ucred_bytes: &[u8] = unsafe { slice::from_ref(ucred).align_to().1 };
                 assert!(
-                    ucred_bytes.len() == mem::size_of_val(&ucred),
+                    ucred_bytes.len() == mem::size_of_val(ucred),
                     "align_to() failed to convert `libc::ucred` to bytes"
                 );
                 
@@ -1665,7 +1667,8 @@ impl SocketOption {
                     dst.write(src);
                 }
 
-                mem::size_of_val(&u)
+                // `u` is a `&u32`: the size of the value (4), not of the reference.
+                mem::size_of_val(u)
             }
             Self::SocketDomain(f) => {
                 let domain_bytes = f.raw().to_ne_bytes();
@@ -1698,7 +1701,7 @@ impl SocketOption {
                     dst.write(src);
                 }
 
-                mem::size_of_val(&error)
+                mem::size_of_val(error)
             }
             Self::SocketLinger(l) => {
                 let linger = match *l {
@@ -1762,9 +1765,9 @@ impl SocketOption {
             }
             Self::SctpInitMsg(init_msg) => {
                 // SAFETY: u8 never should have alignment issues, so this should turn &SctpInitMsg to &[u8]
-                let init_msg_bytes: &[u8] = unsafe { slice::from_ref(&init_msg).align_to().1 };
+                let init_msg_bytes: &[u8] = unsafe { slice::from_ref(init_msg).align_to().1 };
                 assert!(
-                    init_msg_bytes.len() == mem::size_of_val(&init_msg),
+                    init_msg_bytes.len() == mem::size_of_val(init_msg),
                     "align_to() failed to convert `SctpInitMsg` to bytes"
                 );
 

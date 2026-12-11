@@ -456,11 +456,14 @@ hook_macros::hook! {
                 crate::strace!("getsockopt(sockfd={}, level={:?}, optname={}, optval={:?}, optlen={:?}) -> 0", sockfd, opt_level, optname, optval, optlen);
 
                 if !optval.is_null() && !optlen.is_null() {
-                    // SAFETY: caller ensures addr points to a valid buffer of `adderlen` bytes.
-                    let opt_bytes = slice::from_raw_parts_mut(optval as *mut MaybeUninit<u8>, optlen as usize);
+                    // SAFETY: caller ensures optval points to a valid buffer of `*optlen` bytes.
+                    // (The length is `*optlen`, not the pointer `optlen` cast to a size.) A
+                    // value longer than the buffer is truncated, and `*optlen` reports the
+                    // bytes written, as Linux does.
+                    let capacity = *optlen as usize;
+                    let opt_bytes = slice::from_raw_parts_mut(optval as *mut MaybeUninit<u8>, capacity);
 
-
-                    *optlen = ret.encode(opt_bytes) as u32;
+                    *optlen = ret.encode(opt_bytes).min(capacity) as u32;
                 }
 
                 0

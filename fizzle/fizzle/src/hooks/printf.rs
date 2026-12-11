@@ -3,6 +3,7 @@ use std::io::IoSlice;
 use std::ptr;
 
 use crate::errno::Errno;
+use crate::handlers::descriptor::*;
 use crate::handlers::filestream::*;
 use crate::scheduler::Scheduler;
 #[cfg(feature = "sigsan")]
@@ -271,21 +272,11 @@ pub unsafe extern "C" fn __fprintf_chk(
 
 #[no_mangle]
 pub unsafe extern "C" fn dprintf(
-    _fd: libc::c_int,
-    _format: *const libc::c_char,
-    _va_args: ...
+    fd: libc::c_int,
+    format: *const libc::c_char,
+    mut va_args: ...
 ) -> libc::c_int {
-    let Some(_ctx) = crate::hooks::pre_hook() else {
-        panic!("dprintf() unimplemented for Fizzle internal use");
-    };
-
-    #[cfg(feature = "sigsan")] {
-        if in_sighandler() {
-            panic!("async-signal-unsafe function dprintf() called within signal handler")
-        }
-    }
-
-    unimplemented!("dprintf()")
+    vdprintf(fd, format, va_args.as_va_list())
 }
 
 #[no_mangle]
@@ -425,13 +416,15 @@ pub unsafe extern "C" fn vfprintf(
     }
 }
 
+/// Formats with vasprintf and writes the result through Fizzle's descriptor
+/// write, as `write()` on `fd` would (ProFTPD writes its PID file this way).
 #[no_mangle]
 pub unsafe extern "C" fn vdprintf(
-    _fd: libc::c_int,
-    _format: *const libc::c_char,
-    _va_args: VaList,
+    fd: libc::c_int,
+    format: *const libc::c_char,
+    va_args: VaList,
 ) -> libc::c_int {
-    let Some(_ctx) = crate::hooks::pre_hook() else {
+    let Some(mut ctx) = crate::hooks::pre_hook() else {
         panic!("vdprintf() unimplemented for Fizzle internal use");
     };
 
@@ -441,7 +434,48 @@ pub unsafe extern "C" fn vdprintf(
         }
     }
 
-    unimplemented!("vdprintf()")
+    crate::strace!("vdprintf(fd={}, format={:?}, ...) -> ...", fd, format);
+
+    let mut out_string = ptr::null_mut();
+    let res = crate::vasprintf(&raw mut out_string, format, va_args);
+    if res < 0 {
+        let e = Errno::get_errno();
+        crate::hooks::post_hook();
+        e.set_errno();
+        return res;
+    }
+
+    let out_bytes = CStr::from_ptr(out_string).to_bytes();
+    let mut written = 0;
+    let mut result = Ok(());
+    while written < out_bytes.len() {
+        let write_data = WriteData::BasicSlice(&out_bytes[written..]);
+        match Scheduler::handle_event(
+            &mut ctx,
+            DescriptorWriteEvent::new(Descriptor::from_raw_fd(fd), write_data),
+        ) {
+            Ok(0) => break,
+            Ok(amount) => written += amount,
+            Err(e) => {
+                result = Err(e);
+                break;
+            }
+        }
+    }
+    libc::free(out_string.cast::<libc::c_void>());
+    crate::hooks::post_hook();
+
+    match result {
+        Ok(()) => {
+            crate::strace!("vdprintf(fd={}, ...) -> {}", fd, written);
+            written as libc::c_int
+        }
+        Err(e) => {
+            crate::strace!("vdprintf(fd={}, ...) -> -1 ({})", fd, e);
+            e.set_errno();
+            -1
+        }
+    }
 }
 
 #[no_mangle]
