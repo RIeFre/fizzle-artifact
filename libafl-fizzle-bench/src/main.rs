@@ -177,20 +177,8 @@ pub fn main() {
         opt.debug = true;
     }
 
-    match opt.protocol.as_str() {
-        "FTP" => run_fuzzer::<CrlfDelim>(opt),
-        "DAAP" | "RTSP" | "SIP" | "IPP" => run_fuzzer::<HttpDelim>(opt),
-        "MQTT" => run_fuzzer::<MqttDelim>(opt),
-        "DICOM" => run_fuzzer::<DicomDelim>(opt),
-        "DTLS" => run_fuzzer::<Dtls12Delim>(opt),
-        "SMTP" => run_fuzzer::<EximDelim>(opt),
-        "SSH" => run_fuzzer::<SshDelim>(opt),
-        "TLS" => run_fuzzer::<SslDelim>(opt),
-        "DNS" => run_fuzzer::<DnsDelim>(opt),
-        "REDIS" => run_fuzzer::<RedisDelim>(opt),
-        "MYSQL" => run_fuzzer::<MysqlDelim>(opt),
-        _ => panic!("unrecognized protocol {}", opt.protocol),
-    }
+    let protocol = opt.protocol.clone();
+    with_protocol_delimiter!(protocol.as_str(), run_fuzzer(opt), panic!("unrecognized protocol {}", protocol))
 }
 
 fn run_fuzzer<D: Delimited>(opt: Opt) {

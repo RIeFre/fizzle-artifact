@@ -184,6 +184,31 @@ where
     }
 }
 
+/// Calls `$f::<Delimiter>($args)` with the delimiter for a `--protocol` name,
+/// or runs `$unknown` for a name no delimiter handles. libafl-fizzle-bench and
+/// fizzle-replayable share this table, so coverage replay splits a queue entry
+/// into the messages the fuzzer delivered.
+#[macro_export]
+macro_rules! with_protocol_delimiter {
+    ($protocol:expr, $f:ident ( $($arg:expr),* ), $unknown:expr) => {
+        match $protocol {
+            "FTP" => $f::<$crate::CrlfDelim>($($arg),*),
+            "DAAP" | "RTSP" | "SIP" | "IPP" => $f::<$crate::HttpDelim>($($arg),*),
+            "MQTT" => $f::<$crate::MqttDelim>($($arg),*),
+            "DICOM" => $f::<$crate::DicomDelim>($($arg),*),
+            "DTLS" => $f::<$crate::Dtls12Delim>($($arg),*),
+            "SMTP" => $f::<$crate::EximDelim>($($arg),*),
+            "SSH" => $f::<$crate::SshDelim>($($arg),*),
+            "TLS" => $f::<$crate::SslDelim>($($arg),*),
+            "DNS" => $f::<$crate::DnsDelim>($($arg),*),
+            "REDIS" => $f::<$crate::RedisDelim>($($arg),*),
+            "MYSQL" => $f::<$crate::MysqlDelim>($($arg),*),
+            _ => $unknown,
+        }
+    };
+}
+
+
 #[derive(Clone, Debug, Default, Hash, serde::Serialize, serde::Deserialize)]
 pub struct OpaquePacket<D: Delimited> {
     data: BytesInput,
@@ -989,5 +1014,26 @@ mod dns_delim_tests {
             let decoded = OpaquePacket::<DnsDelim>::from_stream(&bytes).unwrap();
             assert!(!decoded.is_empty(), "{pkts:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod protocol_table_tests {
+    fn name<D: super::Delimited>() -> &'static str {
+        std::any::type_name::<D>().rsplit("::").next().unwrap()
+    }
+
+    #[test]
+    fn maps_every_campaign_protocol() {
+        for (protocol, delimiter) in [
+            ("FTP", "CrlfDelim"), ("DAAP", "HttpDelim"), ("RTSP", "HttpDelim"),
+            ("SIP", "HttpDelim"), ("IPP", "HttpDelim"), ("MQTT", "MqttDelim"),
+            ("DICOM", "DicomDelim"), ("DTLS", "Dtls12Delim"), ("SMTP", "EximDelim"),
+            ("SSH", "SshDelim"), ("TLS", "SslDelim"), ("DNS", "DnsDelim"),
+            ("REDIS", "RedisDelim"), ("MYSQL", "MysqlDelim"),
+        ] {
+            assert_eq!(crate::with_protocol_delimiter!(protocol, name(), "unknown"), delimiter, "{protocol}");
+        }
+        assert_eq!(crate::with_protocol_delimiter!("ftp", name(), "unknown"), "unknown");
     }
 }
