@@ -182,6 +182,27 @@ impl Event for DescriptorCloseEvent {
         };
 
         state.local.fds.remove(&self.fd);
+
+        // Closing a descriptor drops its epoll registrations, as Linux does
+        // when the file is released. Kept, epoll_wait went on reporting the
+        // closed descriptor with its stale user data: Mosquitto frees a
+        // client context and closes its socket, then read the freed context
+        // from the next event (an ASan use-after-free that a real kernel
+        // cannot produce). A registration through a dup of the same file is
+        // dropped as well, which Linux would keep.
+        let epolls: Vec<_> = state
+            .local
+            .fds
+            .values()
+            .filter_map(|info| match &info.resource {
+                FdResource::Epoll(epoll) => Some(epoll.clone()),
+                _ => None,
+            })
+            .collect();
+        for epoll in epolls {
+            epoll.borrow_mut().interests.remove(&self.fd);
+        }
+
         Outcome::Success(())
     }
 }
