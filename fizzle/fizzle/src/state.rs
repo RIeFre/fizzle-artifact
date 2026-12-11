@@ -2080,33 +2080,119 @@ pub enum CreateCowSource {
     Existing(CowId),
 }
 
+/// Directory descriptors of the configured tmpfolders, opened at the first
+/// reset (in the first process, before the server can chroot) and inherited by
+/// every forked process. A server that chroots per session (pure-ftpd -A) would
+/// otherwise resolve the folder's path inside its chroot at the end of an input.
+static TMPFOLDER_FDS: std::sync::Mutex<Vec<(String, libc::c_int, libc::dev_t, libc::ino_t)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// The descriptor's (dev, ino), or None if it is not open on a directory.
+fn dir_identity(fd: libc::c_int) -> Option<(libc::dev_t, libc::ino_t)> {
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { libc::fstat(fd, &mut st) } != 0 || st.st_mode & libc::S_IFMT != libc::S_IFDIR {
+        return None;
+    }
+    Some((st.st_dev, st.st_ino))
+}
+
+/// A descriptor on `tmpfolder`: the one opened at the first reset if it still
+/// refers to the same directory, else (first reset, or the program closed or
+/// reused the number) a new one opened by path, high and close-on-exec.
+fn tmpfolder_fd(tmpfolder: &str) -> Option<libc::c_int> {
+    let mut fds = TMPFOLDER_FDS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&(_, fd, dev, ino)) = fds.iter().find(|(path, ..)| path == tmpfolder) {
+        if dir_identity(fd) == Some((dev, ino)) {
+            return Some(fd);
+        }
+    }
+    let path = std::ffi::CString::new(tmpfolder).ok()?;
+    let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) };
+    if fd < 0 {
+        return None;
+    }
+    let high = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 512) };
+    unsafe { libc::close(fd) };
+    if high < 0 {
+        return None;
+    }
+    let (dev, ino) = dir_identity(high)?;
+    fds.retain(|(path, ..)| path != tmpfolder);
+    fds.push((tmpfolder.to_owned(), high, dev, ino));
+    Some(high)
+}
+
+/// Removes everything inside the directory open at `dirfd` (not the directory).
+fn clear_dir_at(dirfd: libc::c_int, tmpfolder: &str) {
+    let dup = unsafe { libc::dup(dirfd) };
+    if dup < 0 {
+        log::warn!("error reading tmpfolder {}: {:?}", tmpfolder, std::io::Error::last_os_error());
+        return;
+    }
+    let dir = unsafe { libc::fdopendir(dup) };
+    if dir.is_null() {
+        unsafe { libc::close(dup) };
+        log::warn!("error reading tmpfolder {}: {:?}", tmpfolder, std::io::Error::last_os_error());
+        return;
+    }
+    // The duplicate shares the original's offset.
+    unsafe { libc::rewinddir(dir) };
+    let mut names = Vec::new();
+    loop {
+        let entry = unsafe { libc::readdir(dir) };
+        if entry.is_null() {
+            break;
+        }
+        let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
+        if name.to_bytes() != b"." && name.to_bytes() != b".." {
+            names.push(name.to_owned());
+        }
+    }
+    unsafe { libc::closedir(dir) };
+    for name in names {
+        let mut st: libc::stat = unsafe { std::mem::zeroed() };
+        let is_dir = unsafe { libc::fstatat(dirfd, name.as_ptr(), &mut st, libc::AT_SYMLINK_NOFOLLOW) } == 0
+            && st.st_mode & libc::S_IFMT == libc::S_IFDIR;
+        if is_dir {
+            let sub = unsafe {
+                libc::openat(dirfd, name.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            };
+            if sub >= 0 {
+                clear_dir_at(sub, tmpfolder);
+                unsafe { libc::close(sub) };
+            }
+        }
+        let flags = if is_dir { libc::AT_REMOVEDIR } else { 0 };
+        if unsafe { libc::unlinkat(dirfd, name.as_ptr(), flags) } != 0 {
+            log::warn!(
+                "error removing {:?} from tmpfolder {}: {:?}",
+                name,
+                tmpfolder,
+                std::io::Error::last_os_error()
+            );
+        }
+    }
+}
+
 /// Empties a configured tmpfolder in place, as the benchmark cells' cleanup
 /// scripts do (`rm -rf dir/* dir/.[!.]* dir/..?*`): the folder itself, its
 /// owner and its mode stay. Removing and recreating it made it belong to the
 /// server's (real) user with the default mode, so a server that runs as root
 /// and serves the folder to another user (bftpd, proftpd, pure-ftpd) could no
-/// longer write to it. A missing folder is created, as before.
+/// longer write to it. The folder is reached through a descriptor opened at the
+/// first reset (see `TMPFOLDER_FDS`). A missing folder is created, as before.
 pub(crate) fn clear_tmpfolder(tmpfolder: &str) {
-    let entries = match std::fs::read_dir(tmpfolder) {
-        Ok(entries) => entries,
-        Err(e) => {
-            log::warn!("error reading tmpfolder {}: {:?}", tmpfolder, e);
+    let fd = match tmpfolder_fd(tmpfolder) {
+        Some(fd) => fd,
+        None => {
+            log::warn!("error opening tmpfolder {}: {:?}", tmpfolder, std::io::Error::last_os_error());
             if let Err(e) = std::fs::create_dir(tmpfolder) {
                 panic!("could not create tmpfolder {}: {:?}", tmpfolder, e);
             }
+            // Record the new folder's descriptor for later resets.
+            let _ = tmpfolder_fd(tmpfolder);
             return;
         }
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let is_dir = entry.file_type().map_or(false, |t| t.is_dir());
-        let result = if is_dir {
-            std::fs::remove_dir_all(&path)
-        } else {
-            std::fs::remove_file(&path)
-        };
-        if let Err(e) = result {
-            log::warn!("error removing {:?} from tmpfolder {}: {:?}", path, tmpfolder, e);
-        }
-    }
+    clear_dir_at(fd, tmpfolder);
 }
