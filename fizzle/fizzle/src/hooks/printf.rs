@@ -9,6 +9,25 @@ use crate::scheduler::Scheduler;
 #[cfg(feature = "sigsan")]
 use crate::state::in_sighandler;
 
+/// libc's `vfprintf`/`vdprintf`, for printing that happens inside Fizzle (no
+/// emulation applies): AFL++'s forkserver loop runs inside a hook and reports
+/// its errors with fprintf(stderr), which used to panic here and hide them.
+unsafe fn real_vfprintf(stream: *mut libc::FILE, format: *const libc::c_char, va_args: VaList) -> libc::c_int {
+    type F = unsafe extern "C" fn(*mut libc::FILE, *const libc::c_char, VaList) -> libc::c_int;
+    let f = crate::hook_macros::ld_preload::dlsym_next("vfprintf\0");
+    core::mem::transmute::<*const u8, F>(f)(stream, format, va_args)
+}
+
+unsafe fn real_vdprintf(fd: libc::c_int, format: *const libc::c_char, va_args: VaList) -> libc::c_int {
+    type F = unsafe extern "C" fn(libc::c_int, *const libc::c_char, VaList) -> libc::c_int;
+    let f = crate::hook_macros::ld_preload::dlsym_next("vdprintf\0");
+    core::mem::transmute::<*const u8, F>(f)(fd, format, va_args)
+}
+
+extern "C" {
+    static mut stdout: *mut libc::FILE;
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn printf(format: *const libc::c_char, mut va_args: ...) -> libc::c_int {
 
@@ -19,7 +38,7 @@ pub unsafe extern "C" fn printf(format: *const libc::c_char, mut va_args: ...) -
     }
 
     let Some(mut ctx) = crate::hooks::pre_hook() else {
-        panic!("printf() unimplemented for Fizzle internal use");
+        return real_vfprintf(stdout, format, va_args.as_va_list());
     };
 
     crate::strace!("printf(format={:?}, ...) -> ...", format);
@@ -289,7 +308,7 @@ pub unsafe extern "C" fn vprintf(format: *const libc::c_char, mut va_args: VaLis
     }
 
     let Some(mut ctx) = crate::hooks::pre_hook() else {
-        panic!("vprintf() unimplemented for Fizzle internal use");
+        return real_vfprintf(stdout, format, va_args);
     };
 
     crate::strace!("vprintf(format={:?}, ...) -> ...", format);
@@ -341,7 +360,7 @@ pub unsafe extern "C" fn vfprintf(
     mut va_args: VaList,
 ) -> libc::c_int {   
     let Some(mut ctx) = crate::hooks::pre_hook() else {
-        panic!("vfprintf() unimplemented for Fizzle internal use");
+        return real_vfprintf(stream, format, va_args);
     };
 
     crate::strace!(
@@ -425,7 +444,7 @@ pub unsafe extern "C" fn vdprintf(
     va_args: VaList,
 ) -> libc::c_int {
     let Some(mut ctx) = crate::hooks::pre_hook() else {
-        panic!("vdprintf() unimplemented for Fizzle internal use");
+        return real_vdprintf(fd, format, va_args);
     };
 
     #[cfg(feature = "sigsan")] {
