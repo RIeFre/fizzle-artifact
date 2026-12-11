@@ -105,6 +105,12 @@ struct Opt {
     )]
     signal: Signal,
     #[arg(
+        help = "AFL-format dictionary whose tokens are added to the autotokens",
+        short = 'x',
+        long = "dictionary"
+    )]
+    dictionary: Option<PathBuf>,
+    #[arg(
         help = "The application protocol the fuzzer will use",
         short = 'P',
         long = "protocol",
@@ -399,6 +405,11 @@ fn run_fuzzer<D: Delimited>(opt: Opt) {
     log::trace!("Building AFLNetExecutor...");
     let mut executor = exec_builder.build(tuple_list!(edges_observer, time_observer))
         .unwrap();
+
+    if let Some(dictionary) = &opt.dictionary {
+        tokens.add_from_file(dictionary).expect("cannot load the dictionary");
+        log::info!("{} tokens after loading {:?}", tokens.len(), dictionary);
+    }
 
     log::trace!("Checking if coverage map size needs to be truncated...");
     if let Some(dynamic_map_size) = executor.coverage_map_size() {
