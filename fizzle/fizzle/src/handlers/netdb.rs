@@ -389,20 +389,25 @@ impl Event for FreeAddressInfoEvent {
         // Once dropped, this will free the underlying allocated addrinfo struct.
         let mut ai = unsafe { Box::from_raw(self.ptr) };
 
-        // Once dropped, this will free the underlying allocated string.
-        if !ai.ai_canonname.is_null() {
-            let canonname = unsafe { CString::from_raw(ai.ai_canonname) };
-            drop(canonname);
-        }
+        // Every record is cloned from one template, so they share its
+        // canonname: free each distinct string once (freeing it per record
+        // was a use-after-free and double free, reported by ASan in Kamailio).
+        let mut freed_canonnames: Vec<*mut libc::c_char> = Vec::new();
+        let mut free_canonname = |ptr: *mut libc::c_char| {
+            if !ptr.is_null() && !freed_canonnames.contains(&ptr) {
+                freed_canonnames.push(ptr);
+                // Once dropped, this will free the underlying allocated string.
+                drop(unsafe { CString::from_raw(ptr) });
+            }
+        };
+
+        free_canonname(ai.ai_canonname);
 
         while !ai.ai_next.is_null() {
             // Implicitly drops the last `ai`
             ai = unsafe { Box::from_raw(ai.ai_next) };
 
-            if !ai.ai_canonname.is_null() {
-                let canonname = unsafe { CString::from_raw(ai.ai_canonname) };
-                drop(canonname);
-            }
+            free_canonname(ai.ai_canonname);
 
             if !ai.ai_addr.is_null() {
                 let addr = unsafe { Box::from_raw(ai.ai_addr.cast::<libc::sockaddr_storage>()) };
