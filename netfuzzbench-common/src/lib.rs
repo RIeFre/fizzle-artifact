@@ -812,7 +812,10 @@ impl Delimited for DnsDelim {
         } else {
             let len = u16::from_be_bytes(data[..2].try_into().unwrap()) as usize;
             if len > data.len() {
-                None
+                // Not one of ours: a plain DNS message (such as a seed, whose
+                // ID is an ordinary query ID). Split on its parsed length, as
+                // AFLNet does.
+                dns_len(data)
             } else {
                 Some(len)
             }
@@ -920,5 +923,36 @@ mod mqtt_delim_tests {
         let bytes = MqttDelim::to_bytes(&long);
         assert_eq!(bytes, vec![0x30, 0x02, 7, 7]);
         assert_eq!(MqttDelim::to_bytes(&[]), vec![0x00, 0x00]);
+    }
+}
+
+#[cfg(test)]
+mod dns_delim_tests {
+    use super::{Delimited, DnsDelim};
+
+    // A query for a.b A IN with the given ID: 12 + 5 + 4 = 21 bytes.
+    fn query(id: u16) -> Vec<u8> {
+        let mut q = id.to_be_bytes().to_vec();
+        q.extend([1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 1, b'b', 0, 0, 1, 0, 1]);
+        q
+    }
+
+    #[test]
+    fn splits_plain_messages_on_their_parsed_length() {
+        let mut data = query(0x1032);
+        data.extend(query(0xf76f));
+        assert_eq!(DnsDelim::delimit(&data), Some(21));
+        assert_eq!(DnsDelim::delimit(&data[21..]), Some(21));
+    }
+
+    #[test]
+    fn keeps_the_length_in_the_id_field() {
+        let bytes = DnsDelim::to_bytes(&query(0xffff));
+        assert_eq!(&bytes[..2], &21u16.to_be_bytes());
+        let mut data = bytes.clone();
+        data.extend(&bytes);
+        assert_eq!(DnsDelim::delimit(&data), Some(21));
+        // An ID that fits is still read as the length.
+        assert_eq!(DnsDelim::delimit(&query(5)), Some(5));
     }
 }
