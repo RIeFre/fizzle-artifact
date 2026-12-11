@@ -1121,6 +1121,39 @@ hook_macros::hook! {
     }
 }
 
+// `putc` is `fputc` on a FILE*; without the hook, a stream Fizzle
+// emulates (fdopen) reached libc's putc and crashed (Exim's spool writer).
+hook_macros::hook! {
+    unsafe fn putc(
+        c: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> libc::c_int => fizzle_putc(ctx) {
+        fizzle_fputc(ctx, c, stream)
+    }
+}
+
+// `_IO_putc` is `fputc` on a FILE*; without the hook, a stream Fizzle
+// emulates (fdopen) reached libc's _IO_putc and crashed (Exim's spool writer).
+hook_macros::hook! {
+    unsafe fn _IO_putc(
+        c: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> libc::c_int => fizzle_io_putc(ctx) {
+        fizzle_fputc(ctx, c, stream)
+    }
+}
+
+// `putc_unlocked` is `fputc_unlocked` on a FILE*; without the hook, a stream Fizzle
+// emulates (fdopen) reached libc's putc_unlocked and crashed (Exim's spool writer).
+hook_macros::hook! {
+    unsafe fn putc_unlocked(
+        c: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> libc::c_int => fizzle_putc_unlocked(ctx) {
+        fizzle_fputc_unlocked(ctx, c, stream)
+    }
+}
+
 hook_macros::hook! {
     unsafe fn putchar(
         c: libc::c_int
