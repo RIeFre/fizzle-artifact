@@ -403,6 +403,16 @@ fn run_fuzzer<D: Delimited>(opt: Opt) {
         }
     }
 
+    // LibAFL's forkserver replaces the target's ASAN_OPTIONS with its own flags
+    // (exitcode=0, handlers on; leak and container-overflow checks back on).
+    // The builder's variables are applied after it, so pass the campaign's
+    // sanitizer options through unchanged, as the other fuzzers see them.
+    for k in ["ASAN_OPTIONS", "LSAN_OPTIONS", "UBSAN_OPTIONS", "MSAN_OPTIONS"] {
+        if let Ok(v) = env::var(k) {
+            exec_builder = exec_builder.env(k, v);
+        }
+    }
+
     log::trace!("Building AFLNetExecutor...");
     let mut executor = exec_builder.build(tuple_list!(edges_observer, time_observer))
         .unwrap();
