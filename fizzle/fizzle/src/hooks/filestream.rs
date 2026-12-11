@@ -938,12 +938,82 @@ hook_macros::hook! {
     }
 }
 
+// getline/getdelim/__getdelim read an emulated stream one byte at a time
+// through fgetc's event. They were unimplemented stubs with the wrong
+// signature, and __getdelim (glibc's inline getline, and what ASan's getline
+// and getdelim interceptors call) was not hooked at all, so OpenSSH's config
+// reader passed an emulated FILE* to libc and crashed.
+unsafe fn fizzle_getdelim_impl(
+    ctx: &mut crate::scheduler::FizzleSingleton,
+    lineptr: *mut *mut libc::c_char,
+    n: *mut libc::size_t,
+    delim: libc::c_int,
+    stream: *mut libc::FILE,
+) -> libc::ssize_t {
+    if lineptr.is_null() || n.is_null() {
+        Errno::EINVAL.set_errno();
+        return -1;
+    }
+
+    let Some(stream_ptr) = FilePtr::from_raw(stream) else {
+        panic!("invalid FILE* pointer passed to getdelim()")
+    };
+
+    if (*lineptr).is_null() || *n == 0 {
+        let buf = libc::realloc((*lineptr).cast(), 120).cast::<libc::c_char>();
+        if buf.is_null() {
+            Errno::ENOMEM.set_errno();
+            return -1;
+        }
+        *lineptr = buf;
+        *n = 120;
+    }
+
+    let mut len = 0usize;
+    loop {
+        let mut byte = [0u8; 1];
+        let read = Scheduler::handle_event(
+            ctx,
+            StreamReadEvent::new(stream_ptr.clone(), &mut byte, 1, false, false),
+        );
+        if read.is_err() {
+            break;
+        }
+
+        // Keep room for this byte and the terminating NUL.
+        if len + 2 > *n {
+            let new_size = (*n).saturating_mul(2).max(len + 2);
+            let buf = libc::realloc((*lineptr).cast(), new_size).cast::<libc::c_char>();
+            if buf.is_null() {
+                Errno::ENOMEM.set_errno();
+                return -1;
+            }
+            *lineptr = buf;
+            *n = new_size;
+        }
+
+        *(*lineptr).add(len) = byte[0] as libc::c_char;
+        len += 1;
+
+        if byte[0] as libc::c_int == delim {
+            break;
+        }
+    }
+
+    *(*lineptr).add(len) = 0;
+    if len == 0 {
+        -1
+    } else {
+        len as libc::ssize_t
+    }
+}
+
 hook_macros::hook! {
     unsafe fn getline(
         lineptr: *mut *mut libc::c_char,
-        n: libc::size_t,
+        n: *mut libc::size_t,
         stream: *mut libc::FILE
-    ) -> *mut libc::c_char => fizzle_getline(ctx) {
+    ) -> libc::ssize_t => fizzle_getline(ctx) {
 
         #[cfg(feature = "sigsan")] {
             if in_sighandler() {
@@ -951,17 +1021,18 @@ hook_macros::hook! {
             }
         }
 
-        unimplemented!()
+        crate::strace!("getline(lineptr={:?}, n={:?}, stream={:?})", lineptr, n, stream);
+        fizzle_getdelim_impl(&mut ctx, lineptr, n, b'\n' as libc::c_int, stream)
     }
 }
 
 hook_macros::hook! {
     unsafe fn getdelim(
         lineptr: *mut *mut libc::c_char,
-        n: libc::size_t,
+        n: *mut libc::size_t,
         delim: libc::c_int,
         stream: *mut libc::FILE
-    ) -> *mut libc::c_char => fizzle_getdelim(ctx) {
+    ) -> libc::ssize_t => fizzle_getdelim(ctx) {
 
         #[cfg(feature = "sigsan")] {
             if in_sighandler() {
@@ -969,7 +1040,27 @@ hook_macros::hook! {
             }
         }
 
-        unimplemented!()
+        crate::strace!("getdelim(lineptr={:?}, n={:?}, delim={}, stream={:?})", lineptr, n, delim, stream);
+        fizzle_getdelim_impl(&mut ctx, lineptr, n, delim, stream)
+    }
+}
+
+hook_macros::hook! {
+    unsafe fn __getdelim(
+        lineptr: *mut *mut libc::c_char,
+        n: *mut libc::size_t,
+        delim: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> libc::ssize_t => fizzle___getdelim(ctx) {
+
+        #[cfg(feature = "sigsan")] {
+            if in_sighandler() {
+                panic!("async-signal-unsafe function __getdelim() called within signal handler")
+            }
+        }
+
+        crate::strace!("__getdelim(lineptr={:?}, n={:?}, delim={}, stream={:?})", lineptr, n, delim, stream);
+        fizzle_getdelim_impl(&mut ctx, lineptr, n, delim, stream)
     }
 }
 
