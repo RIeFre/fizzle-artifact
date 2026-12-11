@@ -48,6 +48,10 @@ pub fn pre_hook() -> Option<FizzleSingleton> {
     crate::state::set_entered_handler(true);
 
     if !LOG_INITIALIZED.fetch_or(true, Ordering::Relaxed) {
+        // Resolve every hook's real function now, before any call can come
+        // from inside an ASan lock (see `hook!`).
+        crate::hook_macros::ld_preload::resolve_all();
+
         // Initialize the logger to print the current PID/TID with each message
         env_logger::Builder::from_default_env()
             .format(|buf, record| {

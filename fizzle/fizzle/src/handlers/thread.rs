@@ -307,8 +307,21 @@ impl CreateThreadTask {
     pub fn execute(self, _ctx: &mut FizzleSingleton) -> TaskResult {
         let thread_ctx = self.0;
 
+        // Call libc's pthread_create directly. `libc::pthread_create` binds to
+        // the first definition in the global scope, which in an ASan binary is
+        // ASan's interceptor: the thread would then be registered with ASan a
+        // second time and fail its start-up CHECK.
+        type PthreadCreate = unsafe extern "C" fn(
+            *mut libc::pthread_t,
+            *const libc::pthread_attr_t,
+            extern "C" fn(*mut libc::c_void) -> *mut libc::c_void,
+            *mut libc::c_void,
+        ) -> libc::c_int;
+        let real_pthread_create: PthreadCreate = unsafe {
+            std::mem::transmute(crate::hook_macros::ld_preload::dlsym_next("pthread_create\0"))
+        };
         let res = unsafe {
-            libc::pthread_create(
+            real_pthread_create(
                 thread_ctx.pthread,
                 thread_ctx.attrs,
                 pt_wrapper_fn,

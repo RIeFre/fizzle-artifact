@@ -8,6 +8,28 @@ unsafe extern "C" {
     ) -> *const libc::c_void;
 }
 
+unsafe extern "C" {
+    static __start_fizzle_resolvers: unsafe extern "C" fn();
+    static __stop_fizzle_resolvers: unsafe extern "C" fn();
+}
+
+/// Resolve the real function of every hook (see `hook!`).
+pub fn resolve_all() {
+    unsafe {
+        let mut resolver = &raw const __start_fizzle_resolvers;
+        let end = &raw const __stop_fizzle_resolvers;
+        while resolver < end {
+            (*resolver)();
+            resolver = resolver.add(1);
+        }
+    }
+}
+
+/// Like `dlsym_next`, but returns null for a symbol the next objects lack.
+pub unsafe fn dlsym_next_opt(symbol: &'static str) -> *const u8 {
+    dlsym(libc::RTLD_NEXT, symbol.as_ptr().cast::<libc::c_char>()).cast::<u8>()
+}
+
 pub unsafe fn dlsym_next(symbol: &'static str) -> *const u8 {
     let ptr = dlsym(libc::RTLD_NEXT, symbol.as_ptr().cast::<libc::c_char>());
     assert!(
@@ -59,6 +81,24 @@ macro_rules! hook {
         pub unsafe fn $hook_fn ( #[allow(unused_mut)] mut $state: $crate::scheduler::FizzleSingleton, $($v : $t),*) -> $r {
             $body
         }
+
+        // Register a resolver for the real function; `resolve_all` runs them
+        // at Fizzle's first hooked call. Resolved lazily instead, the first
+        // call can come from inside an ASan allocator lock (for example
+        // clock_gettime), and dlsym's free of a pending error string then
+        // deadlocks on that lock. Symbols this libc lacks stay lazy.
+        const _: () = {
+            #[used(linker)]
+            #[link_section = "fizzle_resolvers"]
+            static RESOLVER: unsafe extern "C" fn() = {
+                unsafe extern "C" fn resolve_early() {
+                    if !crate::hook_macros::ld_preload::dlsym_next_opt(concat!(stringify!($real_fn), "\0")).is_null() {
+                        let _ = $real_fn.get();
+                    }
+                }
+                resolve_early
+            };
+        };
     };
 
     // Handle case where function signature has no return type

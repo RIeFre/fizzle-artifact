@@ -2,6 +2,7 @@
 #![feature(btreemap_alloc)]
 #![feature(c_variadic)]
 #![feature(string_remove_matches)]
+#![feature(used_with_arg)]
 
 // extern crate libc;
 

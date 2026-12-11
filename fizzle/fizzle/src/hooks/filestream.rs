@@ -907,6 +907,37 @@ hook_macros::hook! {
     }
 }
 
+// Fortified variants (_FORTIFY_SOURCE; for example Ubuntu's libcrypto reads
+// its configuration with __fgets_chk). Like glibc, abort when the requested
+// length exceeds the buffer, then behave as the unchecked call.
+hook_macros::hook! {
+    unsafe fn __fgets_chk(
+        s: *mut libc::c_char,
+        bufsize: libc::size_t,
+        size: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> *mut libc::c_char => fizzle_fgets_chk(ctx) {
+        if size > 0 && size as libc::size_t > bufsize {
+            libc::abort();
+        }
+        fizzle_fgets(ctx, s, size, stream)
+    }
+}
+
+hook_macros::hook! {
+    unsafe fn __fgets_unlocked_chk(
+        s: *mut libc::c_char,
+        bufsize: libc::size_t,
+        size: libc::c_int,
+        stream: *mut libc::FILE
+    ) -> *mut libc::c_char => fizzle_fgets_unlocked_chk(ctx) {
+        if size > 0 && size as libc::size_t > bufsize {
+            libc::abort();
+        }
+        fizzle_fgets_unlocked(ctx, s, size, stream)
+    }
+}
+
 hook_macros::hook! {
     unsafe fn getline(
         lineptr: *mut *mut libc::c_char,
