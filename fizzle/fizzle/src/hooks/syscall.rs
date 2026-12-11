@@ -85,9 +85,19 @@ pub unsafe extern "C" fn syscall(number: libc::c_long, mut va_args: ...) -> libc
                 hook_macros::real_syscall()(number, uaddr, futex_op, val, timeout, uaddr2, val3)
             }
             _ => {
-                log::debug!("syscall({}, ...)", number);
+                // Outside Fizzle's emulation (inside a hook, or before
+                // libfizzle's constructor, as in a library constructor run by
+                // OwnTone's dynamic loader) every other call also goes to
+                // libc, with six register-sized arguments as glibc's own
+                // syscall() reads them. It used to panic here.
+                let a1: libc::c_long = va_args.arg();
+                let a2: libc::c_long = va_args.arg();
+                let a3: libc::c_long = va_args.arg();
+                let a4: libc::c_long = va_args.arg();
+                let a5: libc::c_long = va_args.arg();
+                let a6: libc::c_long = va_args.arg();
 
-                panic!("recursive calls to `syscall` not allowed")
+                hook_macros::real_syscall()(number, a1, a2, a3, a4, a5, a6)
             }
         };
     };
