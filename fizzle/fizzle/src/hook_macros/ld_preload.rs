@@ -25,13 +25,29 @@ pub fn resolve_all() {
     }
 }
 
+/// glibc keeps a pre-2.3.2 compatibility `pthread_cond_*` family, and an
+/// unversioned dlsym(RTLD_NEXT) from libfizzle can return it. The old
+/// pthread_cond_init rejects a CLOCK_MONOTONIC attribute (libsrt's
+/// constructor, loaded by OwnTone, threw on it). Ask for the current version
+/// first.
+unsafe fn dlsym_next_raw(symbol: &'static str) -> *const libc::c_void {
+    let name = symbol.as_ptr().cast::<libc::c_char>();
+    if symbol.starts_with("pthread_cond_") {
+        let ptr = libc::dlvsym(libc::RTLD_NEXT, name, c"GLIBC_2.3.2".as_ptr());
+        if !ptr.is_null() {
+            return ptr;
+        }
+    }
+    dlsym(libc::RTLD_NEXT, name).cast::<libc::c_void>()
+}
+
 /// Like `dlsym_next`, but returns null for a symbol the next objects lack.
 pub unsafe fn dlsym_next_opt(symbol: &'static str) -> *const u8 {
-    dlsym(libc::RTLD_NEXT, symbol.as_ptr().cast::<libc::c_char>()).cast::<u8>()
+    dlsym_next_raw(symbol).cast::<u8>()
 }
 
 pub unsafe fn dlsym_next(symbol: &'static str) -> *const u8 {
-    let ptr = dlsym(libc::RTLD_NEXT, symbol.as_ptr().cast::<libc::c_char>());
+    let ptr = dlsym_next_raw(symbol);
     assert!(
         !ptr.is_null(),
         "dlsym: unable to find underlying function for {}",
