@@ -40,7 +40,30 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub static LOG_INITIALIZED: AtomicBool = AtomicBool::new(false);
 
+/// Set by libfizzle's ELF constructor. Before it, every hook calls the real
+/// function: the only callers then are the executable's preinit functions,
+/// which run before any shared object's constructor; under ASan that is ASan's
+/// own initialization (its TSD key, its deadly-signal sigactions). Handled,
+/// those calls create Fizzle's state inside ASan's init, whose allocations come
+/// from a fixed pool (8 KiB in LLVM 12's runtime) that the state overflows.
+/// Constructors of the program's other shared libraries that run before
+/// libfizzle's also call the real functions.
+pub static LIBRARY_STARTED: AtomicBool = AtomicBool::new(false);
+
+#[used]
+#[link_section = ".init_array"]
+static LIBRARY_CONSTRUCTOR: extern "C" fn() = {
+    extern "C" fn library_started() {
+        LIBRARY_STARTED.store(true, Ordering::Relaxed);
+    }
+    library_started
+};
+
 pub fn pre_hook() -> Option<FizzleSingleton> {
+    if !LIBRARY_STARTED.load(Ordering::Relaxed) {
+        return None;
+    }
+
     if crate::state::has_entered_handler() {
         return None;
     }

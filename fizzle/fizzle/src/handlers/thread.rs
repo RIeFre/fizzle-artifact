@@ -799,7 +799,13 @@ impl Event for ThreadSetSpecificEvent {
 
     fn run(&mut self, state: &mut FizzleState) -> Outcome<Self::Success, Self::Error> {
         let Some(key_val) = state.local.pthread_key_values.get_mut(&self.key) else {
-            return Outcome::Error(Errno::EINVAL);
+            // A key Fizzle did not create (one created before libfizzle's
+            // constructor, see `hooks::LIBRARY_STARTED`) keeps its values in
+            // libc; the call reaches libc through the reentered hook.
+            return match unsafe { libc::pthread_setspecific(self.key, self.pointer) } {
+                0 => Outcome::Success(()),
+                e => Outcome::Error(Errno::from_raw(e)),
+            };
         };
 
         key_val.insert(thread::current().id(), self.pointer);
@@ -822,12 +828,12 @@ impl Event for ThreadGetSpecificEvent {
     type Error = ();
 
     fn run(&mut self, state: &mut FizzleState) -> Outcome<Self::Success, Self::Error> {
+        let Some(key_val) = state.local.pthread_key_values.get_mut(&self.key) else {
+            // A key Fizzle did not create: its values are libc's.
+            return Outcome::Success(unsafe { libc::pthread_getspecific(self.key) });
+        };
         Outcome::Success(
-            *state
-                .local
-                .pthread_key_values
-                .get_mut(&self.key)
-                .unwrap()
+            *key_val
                 .get_mut(&thread::current().id())
                 .unwrap_or(&mut ptr::null_mut()),
         )
