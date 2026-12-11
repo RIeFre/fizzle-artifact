@@ -1,3 +1,5 @@
+use std::cell::Cell;
+use std::ptr::NonNull;
 use core::slice;
 use std::ffi::CStr;
 use std::ptr;
@@ -321,10 +323,10 @@ hook_macros::hook! {
 
 hook_macros::hook! {
     unsafe fn fmemopen(
-        _buf: *mut libc::c_void,
-        _size: libc::size_t,
-        _mode: *const libc::c_char
-    ) -> *mut libc::FILE => fizzle_fmemopen(_ctx) {
+        buf: *mut libc::c_void,
+        size: libc::size_t,
+        mode: *const libc::c_char
+    ) -> *mut libc::FILE => fizzle_fmemopen(ctx) {
 
         #[cfg(feature = "sigsan")] {
             if in_sighandler() {
@@ -332,8 +334,37 @@ hook_macros::hook! {
             }
         }
 
-        unimplemented!("fmemopen()")
-        // hook_macros::real!(fmemopen)(buf, size, mode)
+        // A stream over the caller's buffer (or, for a NULL buffer, one Fizzle
+        // allocates, as glibc does), on the Slice/Buffer sources the stream
+        // events already read, write and seek. OwnTone's config parser
+        // (libconfuse) reads its configuration through fmemopen.
+        let mode_cstr = CStr::from_ptr(mode);
+        crate::strace!("fmemopen(buf={:?}, size={}, mode={:?}) -> ...", buf, size, mode_cstr);
+
+        let Some(stream_mode) = FileStreamMode::from_cstr(mode_cstr) else {
+            Errno::EINVAL.set_errno();
+            return ptr::null_mut()
+        };
+        if size == 0 {
+            Errno::EINVAL.set_errno();
+            return ptr::null_mut()
+        }
+
+        let source = match NonNull::new(buf.cast::<u8>()) {
+            Some(data) => FileStreamSource::Slice(Cell::new(NonNull::slice_from_raw_parts(data, size))),
+            None => FileStreamSource::Buffer(Cell::new(vec![0u8; size])),
+        };
+
+        match Scheduler::handle_event(&mut ctx, StreamCreateEvent::new(source, stream_mode, None, false)) {
+            Ok(mut file_ptr) => {
+                crate::strace!("fmemopen(buf={:?}, size={}, mode={:?}) -> {:?}", buf, size, mode_cstr, file_ptr);
+                file_ptr.as_raw()
+            }
+            Err(e) => {
+                e.set_errno();
+                ptr::null_mut()
+            }
+        }
     }
 }
 
