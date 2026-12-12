@@ -167,7 +167,8 @@ hook_macros::hook! {
 hook_macros::hook! {
     unsafe fn pthread_key_create(
         key: *mut libc::pthread_key_t,
-        destructor: PTDestructor
+        // NULL is a valid destructor (none); a bare fn pointer cannot hold it.
+        destructor: Option<PTDestructor>
     ) -> libc::c_int => fizzle_pthread_key_create(ctx) {
         crate::strace!("pthread_key_create(key={:?}, destructor={:?}) -> ...", key, destructor);
 

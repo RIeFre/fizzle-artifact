@@ -950,10 +950,15 @@ impl TerminateThreadTask {
         let pthread_keys: Vec<u32> = state.local.pthread_keys.keys().copied().collect();
         for key in pthread_keys {
             if let Some(values) = state.local.pthread_key_values.get_mut(&key) {
+                // As in glibc: a key's destructor runs only if the key has one
+                // and the thread's value is not NULL. Calling a NULL destructor
+                // jumped to address 0 at the end of every IPPSample round.
                 if let Some(p) = values.remove(&thread_id) {
-                    let mut destructor = *state.local.pthread_keys.get(&key).unwrap();
-                    destructor.arg = Some(p);
-                    cleanup_routines.push_back(destructor);
+                    if let Some(function) = *state.local.pthread_keys.get(&key).unwrap() {
+                        if !p.is_null() {
+                            cleanup_routines.push_back(crate::handlers::thread::PThreadRoutine { function, arg: Some(p) });
+                        }
+                    }
                 }
             }
         }

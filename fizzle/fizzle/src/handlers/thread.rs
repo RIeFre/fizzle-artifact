@@ -617,11 +617,11 @@ impl Event for ThreadCleanupPopEvent {
 
 pub struct ThreadKeyCreateEvent {
     key: *mut libc::pthread_key_t,
-    destructor: PTDestructor,
+    destructor: Option<PTDestructor>,
 }
 
 impl ThreadKeyCreateEvent {
-    pub fn new(key: *mut libc::pthread_key_t, destructor: PTDestructor) -> Self {
+    pub fn new(key: *mut libc::pthread_key_t, destructor: Option<PTDestructor>) -> Self {
         Self { key, destructor }
     }
 }
@@ -634,13 +634,7 @@ impl Event for ThreadKeyCreateEvent {
         let ret = unsafe { libc::pthread_key_create(self.key, None) };
         if ret == 0 {
             let key = unsafe { *self.key };
-            state.local.pthread_keys.insert(
-                key,
-                PThreadRoutine {
-                    function: self.destructor,
-                    arg: None,
-                },
-            );
+            state.local.pthread_keys.insert(key, self.destructor);
             state
                 .local
                 .pthread_key_values

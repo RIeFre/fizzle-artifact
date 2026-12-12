@@ -44,7 +44,7 @@ use crate::handlers::socket::{
     SocketState, TransportLocationInfo,
 };
 use crate::handlers::spinlock::SpinlockPtr;
-use crate::handlers::thread::{PThreadRoutine, ThreadInfo, Tid};
+use crate::handlers::thread::{PTDestructor, PThreadRoutine, ThreadInfo, Tid};
 use crate::handlers::time::ItimerInfo;
 use crate::plugins::{IoEmulationType, PluginEndpoint};
 use crate::scheduler::fizzle_alloc;
@@ -1368,7 +1368,7 @@ pub struct ProcessLocalState {
     pub process_info: GlobalRc<ProcessInfo>,
     pub pthreads: hashbrown::HashMap<libc::pthread_t, ThreadInfo>,
     pub pthread_cleanup: hashbrown::HashMap<ThreadId, VecDeque<PThreadRoutine>>,
-    pub pthread_keys: hashbrown::HashMap<libc::pthread_key_t, PThreadRoutine>,
+    pub pthread_keys: hashbrown::HashMap<libc::pthread_key_t, Option<PTDestructor>>,
     pub pthread_key_values:
         hashbrown::HashMap<libc::pthread_key_t, hashbrown::HashMap<ThreadId, *mut libc::c_void>>,
     pub rwlocks: hashbrown::HashMap<RwLockPtr, RwLockInfo>,
