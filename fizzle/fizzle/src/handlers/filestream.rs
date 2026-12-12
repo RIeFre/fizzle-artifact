@@ -1086,7 +1086,12 @@ pub struct StreamWriteEvent<'a> {
     stream: FilePtr,
     in_buf: &'a [u8],
     chunk_size: usize,
+    /// Bytes of `in_buf` accepted (buffered or written through): the stream's
+    /// position advances by this much.
     written: usize,
+    /// Bytes of the FILE* buffer written out to the descriptor. They were
+    /// counted in the stream's position when they were buffered.
+    flushed: usize,
     unlocked: bool,
     state: StreamWriteState<'a>,
 }
@@ -1099,6 +1104,7 @@ impl<'a> StreamWriteEvent<'a> {
             in_buf: buf,
             chunk_size,
             written: 0,
+            flushed: 0,
             unlocked,
             state: StreamWriteState::Start,
         }
@@ -1301,7 +1307,7 @@ impl Event for StreamWriteEvent<'_> {
                         file_obj.err = true;
                         let buffer_len = file_obj.write_idx - file_obj.rw_split;
 
-                        if self.written > 0 && self.written < buffer_len {
+                        if self.flushed > 0 && self.flushed < buffer_len {
                             // A partial write from the output buffer occurred, but then the
                             // underlying destination returned 0. We need to shift the remaining
                             // bytes in the buffer that weren't written.
@@ -1319,11 +1325,11 @@ impl Event for StreamWriteEvent<'_> {
                                 FileStreamBuffer::None(_) => &mut [],
                             };
 
-                            for i in 0..buffer_len - self.written {
-                                buffer[i] = buffer[self.written + i];
+                            for i in 0..buffer_len - self.flushed {
+                                buffer[i] = buffer[self.flushed + i];
                             }
 
-                            file_obj.write_idx = rw_split + (buffer_len - self.written);
+                            file_obj.write_idx = rw_split + (buffer_len - self.flushed);
                         }
 
                         state
@@ -1339,11 +1345,16 @@ impl Event for StreamWriteEvent<'_> {
                             panic!("unrecognized FILE* pointer")
                         };
 
-                        self.written += written;
+                        // scratch_len > 0: flushing the FILE* buffer; 0: writing in_buf.
+                        if scratch_len > 0 {
+                            self.flushed += written;
+                        } else {
+                            self.written += written;
+                        }
                         if written < scratch_len {
                             let new_buf: &[u8] = unsafe {
                                 slice::from_raw_parts(
-                                    scratch_ptr.cast_const().cast::<u8>().add(self.written),
+                                    scratch_ptr.cast_const().cast::<u8>().add(self.flushed),
                                     scratch_len - written,
                                 )
                             };
@@ -1391,7 +1402,7 @@ impl Event for StreamWriteEvent<'_> {
                         file_obj.err = true;
                         let buffer_len = file_obj.write_idx - file_obj.rw_split;
 
-                        if self.written > 0 && self.written < buffer_len {
+                        if self.flushed > 0 && self.flushed < buffer_len {
                             // A partial write from the output buffer occurred, but then the
                             // underlying destination returned 0. We need to shift the remaining
                             // bytes in the buffer that weren't written.
@@ -1409,11 +1420,11 @@ impl Event for StreamWriteEvent<'_> {
                                 FileStreamBuffer::None(_) => &mut [],
                             };
 
-                            for i in 0..buffer_len - self.written {
-                                buffer[i] = buffer[self.written + i];
+                            for i in 0..buffer_len - self.flushed {
+                                buffer[i] = buffer[self.flushed + i];
                             }
 
-                            file_obj.write_idx = file_obj.rw_split + (buffer_len - self.written);
+                            file_obj.write_idx = file_obj.rw_split + (buffer_len - self.flushed);
                         }
 
                         state
