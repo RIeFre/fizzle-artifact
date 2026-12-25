@@ -2430,7 +2430,7 @@ impl Event for SocketReadEvent<'_> {
                         let message = regular.recv_buf.pop_front().unwrap();
 
                         let read = cmp::min(s.len(), message.data.len());
-                        s.copy_from_slice(&message.data[..read]);
+                        s[..read].copy_from_slice(&message.data[..read]);
 
                         if regular.recv_buf.is_empty() {
                             state.lower_polled(&read_polled);
@@ -2606,7 +2606,7 @@ impl Event for SocketReadEvent<'_> {
                             s.len(),
                             state.global.fuzz_input.len() - fuzz_endpoint.borrow().read_idx,
                         );
-                        s.copy_from_slice(
+                        s[..read].copy_from_slice(
                             &state.global.fuzz_input[fuzz_endpoint.borrow().read_idx
                                 ..fuzz_endpoint.borrow().read_idx + read],
                         );
@@ -2621,7 +2621,7 @@ impl Event for SocketReadEvent<'_> {
                                 s.len(),
                                 state.global.fuzz_input.len() - fuzz_endpoint.borrow().read_idx,
                             );
-                            s.copy_from_slice(
+                            s[..read].copy_from_slice(
                                 &state.global.fuzz_input[fuzz_endpoint.borrow().read_idx
                                     ..fuzz_endpoint.borrow().read_idx + read],
                             );
@@ -2640,7 +2640,7 @@ impl Event for SocketReadEvent<'_> {
                                     s.len(),
                                     state.global.fuzz_input.len() - fuzz_endpoint.borrow().read_idx,
                                 );
-                                s.copy_from_slice(
+                                s[..read].copy_from_slice(
                                     &state.global.fuzz_input[fuzz_endpoint.borrow().read_idx
                                         ..fuzz_endpoint.borrow().read_idx + read],
                                 );
@@ -2830,7 +2830,7 @@ impl Event for SocketReadEvent<'_> {
                         let mut idx = 0;
                         for s in out_data.iter_mut() {
                             let read = cmp::min(s.len(), buf.borrow().len() - idx);
-                            s.copy_from_slice(&buf.borrow().data()[idx..idx + read]);
+                            s[..read].copy_from_slice(&buf.borrow().data()[idx..idx + read]);
                             idx += read;
                         }
 
@@ -2850,7 +2850,7 @@ impl Event for SocketReadEvent<'_> {
                             let mut total_read = 0;
                             for s in out_msg.buf.iter_mut() {
                                 let read = cmp::min(buf.borrow().len() - total_read, s.len());
-                                s.copy_from_slice(&buf.borrow().data()[total_read..total_read + read]);
+                                s[..read].copy_from_slice(&buf.borrow().data()[total_read..total_read + read]);
                                 total_read += read;
                             }
 
@@ -3106,7 +3106,7 @@ impl Event for SocketReadEvent<'_> {
                             s.len(),
                             state.global.fuzz_input.len() - endpoint.borrow().read_idx,
                         );
-                        s.copy_from_slice(
+                        s[..read].copy_from_slice(
                             &state.global.fuzz_input
                                 [endpoint.borrow().read_idx..endpoint.borrow().read_idx + read],
                         );
@@ -3126,7 +3126,7 @@ impl Event for SocketReadEvent<'_> {
                                 s.len(),
                                 state.global.fuzz_input.len() - endpoint.borrow().read_idx,
                             );
-                            s.copy_from_slice(
+                            s[..read].copy_from_slice(
                                 &state.global.fuzz_input
                                     [endpoint.borrow().read_idx..endpoint.borrow().read_idx + read],
                             );
@@ -3150,7 +3150,7 @@ impl Event for SocketReadEvent<'_> {
                                     s.len(),
                                     state.global.fuzz_input.len() - endpoint.borrow().read_idx,
                                 );
-                                s.copy_from_slice(
+                                s[..read].copy_from_slice(
                                     &state.global.fuzz_input[endpoint.borrow().read_idx
                                         ..endpoint.borrow().read_idx + read],
                                 );

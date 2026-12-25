@@ -525,7 +525,7 @@ impl Event for FileReadEvent<'_> {
                         data.len(),
                         state.global.fuzz_input.len() - fuzz_endpoint.borrow().read_idx,
                     );
-                    data.copy_from_slice(
+                    data[..read].copy_from_slice(
                         &state.global.fuzz_input[fuzz_endpoint.borrow().read_idx
                             ..fuzz_endpoint.borrow().read_idx + read],
                     );
@@ -540,7 +540,7 @@ impl Event for FileReadEvent<'_> {
                             s.len(),
                             state.global.fuzz_input.len() - fuzz_endpoint.borrow().read_idx,
                         );
-                        s.copy_from_slice(
+                        s[..read].copy_from_slice(
                             &state.global.fuzz_input[fuzz_endpoint.borrow().read_idx
                                 ..fuzz_endpoint.borrow().read_idx + read],
                         );
@@ -563,7 +563,7 @@ impl Event for FileReadEvent<'_> {
 
                     for s in data.buf.iter_mut() {
                         let read = cmp::min(s.len(), state.global.fuzz_input.len() - offset);
-                        s.copy_from_slice(&state.global.fuzz_input[offset..offset + read]);
+                        s[..read].copy_from_slice(&state.global.fuzz_input[offset..offset + read]);
                         offset += read;
                         total_read += read;
                     }

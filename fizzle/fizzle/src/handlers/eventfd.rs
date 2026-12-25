@@ -170,7 +170,7 @@ impl Event for EventfdReadEvent<'_> {
 
                 for slice in iovec.iter_mut() {
                     let write_amount = cmp::min(8 - event_val_idx, slice.len());
-                    slice.copy_from_slice(
+                    slice[..write_amount].copy_from_slice(
                         &event_val_bytes[event_val_idx..event_val_idx + write_amount],
                     );
                     event_val_idx += write_amount;

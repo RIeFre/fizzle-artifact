@@ -243,7 +243,7 @@ impl Event for PipeReadEvent<'_> {
                         let mut total_read = 0;
                         for slice in iovec.iter_mut() {
                             let v_read = cmp::min(packet.len() - total_read, slice.len());
-                            slice.copy_from_slice(&packet[total_read..total_read + v_read]);
+                            slice[..v_read].copy_from_slice(&packet[total_read..total_read + v_read]);
                             total_read += v_read;
                         }
 
@@ -255,7 +255,7 @@ impl Event for PipeReadEvent<'_> {
                         let mut total_read = 0;
                         for slice in iovec.iter_mut() {
                             let v_read = cmp::min(packet.len() - total_read, slice.len());
-                            slice.copy_from_slice(&packet[total_read..total_read + v_read]);
+                            slice[..v_read].copy_from_slice(&packet[total_read..total_read + v_read]);
                             total_read += v_read;
                         }
 
