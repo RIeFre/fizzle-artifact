@@ -2455,7 +2455,8 @@ impl Event for SocketReadEvent<'_> {
                         Outcome::Success(idx)
                     }
                     ReadData::File(_data) => Outcome::Error(Errno::ESPIPE),
-                    ReadData::Socket(out_msgs, _socket_flags) => {
+                    ReadData::Socket(out_msgs, socket_flags) => {
+                        let peek = socket_flags.contains(SocketFlags::PEEK);
                         // TODO: blocking incorrectly handled here (see the MSG_WAITFORONE flag in `man 2 recvmmsg`)
 
                         let mut msg_count = 0;
@@ -2495,6 +2496,11 @@ impl Event for SocketReadEvent<'_> {
                             *out_msg.buflen = total_read as u32;
 
                             msg_count += 1;
+                            if peek {
+                                // the next read gets this message again
+                                regular.recv_buf.push_front(msg);
+                                break;
+                            }
                         }
 
                         if regular.recv_buf.is_empty() {
@@ -2744,7 +2750,8 @@ impl Event for SocketReadEvent<'_> {
                         Outcome::Success(total_read)
                     }
                     ReadData::File(_data) => Outcome::Error(Errno::ESPIPE),
-                    ReadData::Socket(out_msgs, _socket_flags) => {
+                    ReadData::Socket(out_msgs, socket_flags) => {
+                        let peek = socket_flags.contains(SocketFlags::PEEK);
                         // TODO: blocking incorrectly handled here (see the MSG_WAITFORONE flag in `man 2 recvmmsg`)
 
                         let mut msg_count = 0;
@@ -2776,7 +2783,10 @@ impl Event for SocketReadEvent<'_> {
                                 total_read += read;
                             }
 
-                            if read_idx == buf.len() {
+                            if peek {
+                                // the next read starts at the same byte
+                                regular.recv_buf.push_front(buf);
+                            } else if read_idx == buf.len() {
                                 regular.read_idx = 0;
                             } else {
                                 regular.read_idx = read_idx;
@@ -2786,6 +2796,9 @@ impl Event for SocketReadEvent<'_> {
                             *out_msg.buflen = total_read as u32;
 
                             msg_count += 1;
+                            if peek {
+                                break;
+                            }
                         }
 
                         if regular.recv_buf.is_empty() && !*peer_closed {
@@ -2932,7 +2945,8 @@ impl Event for SocketReadEvent<'_> {
                         Outcome::Success(total_read)
                     }
                     ReadData::File(_data) => Outcome::Error(Errno::ESPIPE),
-                    ReadData::Socket(out_msgs, _socket_flags) => {
+                    ReadData::Socket(out_msgs, socket_flags) => {
+                        let peek = socket_flags.contains(SocketFlags::PEEK);
                         // TODO: blocking incorrectly handled here (see the MSG_WAITFORONE flag in `man 2 recvmmsg`)
 
                         if *peer_closed && rem_addr.protocol() == TransportProtocol::Sctp {
@@ -2992,7 +3006,10 @@ impl Event for SocketReadEvent<'_> {
                                 total_read += read;
                             }
 
-                            if read_idx == buf.len() {
+                            if peek {
+                                // the next read starts at the same byte
+                                plugin.borrow_mut().read_buf.push_front(buf);
+                            } else if read_idx == buf.len() {
                                 plugin.borrow_mut().read_idx = 0;
                             } else {
                                 plugin.borrow_mut().read_idx = read_idx;
@@ -3002,6 +3019,9 @@ impl Event for SocketReadEvent<'_> {
                             *out_msg.buflen = total_read as u32;
 
                             msg_count += 1;
+                            if peek {
+                                break;
+                            }
                         }
 
                         if plugin.borrow().read_buf.is_empty() && !*peer_closed {
