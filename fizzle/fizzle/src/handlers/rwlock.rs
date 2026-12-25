@@ -433,8 +433,8 @@ impl Event for RwLockUnlockEvent {
             }
             RwLockState::Writing => {
                 if let Some(thread_id) = rwlock_info.awaiting_write.pop_front() {
+                    rwlock_info.holding_state.insert(thread_id, 1);
                     state.mark_thread_ready(thread_id);
-
                 } else {
                     // No threads awaiting reads or writes
                     rwlock_info.state = RwLockState::Available;
